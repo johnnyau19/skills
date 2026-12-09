@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz</title>
+<!-- KaTeX for math ($...$ inline, $$...$$ display). Optional: without internet, math shows as plain text. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+  /* Black, white and grey theme. Green / red are only used for correct / wrong. */
+  :root { --bg:#ffffff; --card:#f2f2f2; --text:#000000; --muted:#5c5c5c; --line:#d4d4d4; --sel:#e0e0e0;
+          --accent:#000000; --on-accent:#ffffff;
+          --ok:#2f9e44; --okbg:#ebfbee; --bad:#e03131; --badbg:#fff5f5; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#000000; --card:#141414; --text:#ffffff; --muted:#9a9a9a; --line:#2e2e2e; --sel:#2a2a2a;
+            --accent:#ffffff; --on-accent:#000000;
+            --ok:#51cf66; --okbg:#1b2e20; --bad:#ff6b6b; --badbg:#331c1c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 80px; }
+  header h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  header p { margin: 0; color: var(--muted); }
+  .progress { height: 6px; background: var(--line); border-radius: 3px; margin: 20px 0 24px; overflow: hidden; }
+  .progress div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; margin-bottom: 16px; }
+  .qnum { color: var(--muted); font-size: .85rem; margin-bottom: 6px; }
+  .qtext { font-weight: 600; margin-bottom: 14px; white-space: pre-wrap; }
+  .choice { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px;
+            border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; cursor: pointer;
+            transition: background .1s, border-color .1s; }
+  .choice:hover { border-color: var(--muted); }
+  /* The checkbox is hidden but still works (click and keyboard); the whole option shows the selection. */
+  .choice input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+  .choice:has(input:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
+  .letter { flex: none; min-width: 1.2em; font-weight: 700; }
+  .choice:has(input:checked) { border-color: var(--text); background: var(--sel); }
+  /* After Submit, correct / wrong must win over the "selected" look above. */
+  .done .choice.correct { border-color: var(--ok); background: var(--okbg); }
+  .done .choice.wrong { border-color: var(--bad); background: var(--badbg); }
+  .done .choice { cursor: default; }
+  .hint { color: var(--muted); font-size: .85rem; font-style: italic; margin: -8px 0 10px; }
+  .explain { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: .95rem; }
+  .explain .src { color: var(--muted); font-size: .85rem; margin-top: 4px; }
+  .tag { display: inline-block; font-size: .75rem; padding: 1px 8px; border-radius: 10px; margin-left: 6px; }
+  .tag.ok { background: var(--okbg); color: var(--ok); } .tag.bad { background: var(--badbg); color: var(--bad); }
+  button { font: inherit; padding: 9px 18px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--card); color: var(--text); cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  .nav { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; }
+  .toolbar { display: flex; gap: 8px; justify-content: flex-end; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title"></h1>
+    <p id="subtitle"></p>
+  </header>
+  <div class="progress"><div id="bar"></div></div>
+  <div id="app"></div>
+</main>
+
+<!-- build_quiz.py replaces the line below with the quiz JSON. -->
+<script id="quiz-data" type="application/json">/*QUIZ_DATA*/</script>
+
+<script>
+/* Quiz JSON format (multiple choice only):
+{
+  "title": "COMP3105 – SVM", "subtitle": "Lecture 6",
+  "questions": [
+    { "question": "...", "choices": ["...", "...", "..."], "answer": [0, 2],
+      "explanation": "...", "source": "slide 14" }
+  ]
+}
+"answer" lists the 0-based indexes of the correct choices: [1] for one, [0, 2] for several.
+A single number is also accepted. Every question allows selecting several choices, so the UI
+never reveals how many are correct; a question is marked right only if the picked set matches exactly. */
+const quiz = JSON.parse(document.getElementById('quiz-data').textContent);
+const Q = quiz.questions;
+Q.forEach(q => { q.answer = [].concat(q.answer).sort((a, b) => a - b); });
+const LETTERS = 'ABCDEFGHIJ';
+const emptyPicks = () => Q.map(() => []);
+const state = { i: 0, picks: emptyPicks(), submitted: false, view: 'one' };
+const isRight = k => { const p = [...state.picks[k]].sort((a, b) => a - b), a = Q[k].answer;
+  return p.length === a.length && p.every((v, i) => v === a[i]); };
+const app = document.getElementById('app');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+document.title = quiz.title || 'Quiz';
+document.getElementById('title').textContent = quiz.title || 'Quiz';
+document.getElementById('subtitle').textContent = (quiz.subtitle ? quiz.subtitle + ' · ' : '') + Q.length + ' questions';
+
+function math() {
+  if (window.renderMathInElement) renderMathInElement(app, { delimiters: [
+    {left:'$$', right:'$$', display:true}, {left:'$', right:'$', display:false}], throwOnError:false });
+}
+const unanswered = () => state.picks.filter(p => p.length === 0).length;
+function progress() {
+  const n = Q.length - unanswered();
+  document.getElementById('bar').style.width = (state.submitted ? 100 : 100 * n / Q.length) + '%';
+}
+
+function questionCard(k) {
+  const q = Q[k], done = state.submitted;
+  const body = q.choices.map((c, j) => {
+    let cls = 'choice';
+    const picked = state.picks[k].includes(j);
+    // After Submit, only the options the user selected are coloured: green if right, red if wrong.
+    if (done && picked) cls += q.answer.includes(j) ? ' correct' : ' wrong';
+    return `<label class="${cls}"><input type="checkbox" name="q${k}" value="${j}" ${picked?'checked':''} ${done?'disabled':''}>
+            <span class="letter">${LETTERS[j]}</span><span>${esc(c)}</span></label>`;
+  }).join('');
+  let tag = '';
+  if (done) tag = isRight(k) ? '<span class="tag ok">correct</span>'
+                : state.picks[k].length === 0 ? '<span class="tag bad">not answered</span>' : '<span class="tag bad">wrong</span>';
+  // Same hint on every question, so the UI never reveals how many answers are correct.
+  const hint = '<div class="hint">Select all that apply</div>';
+  const explain = done ? `<div class="explain"><b>Answer: ${q.answer.map(j => LETTERS[j]).join(', ')}.</b> ${esc(q.explanation)}${q.source ? `<div class="src">Source: ${esc(q.source)}</div>` : ''}</div>` : '';
+  return `<div class="card ${done?'done':''}"><div class="qnum">Question ${k+1} of ${Q.length}${tag}</div>
+          <div class="qtext">${esc(q.question)}</div>${hint}${body}${explain}</div>`;
+}
+
+function render() {
+  progress();
+  if (state.submitted) {
+    app.innerHTML = `<div class="toolbar"><button id="retry">Retry quiz</button><button id="retryWrong">Retry wrong ones</button></div>` +
+      Q.map((_, k) => questionCard(k)).join('');
+  } else {
+    const toolbar = `<div class="toolbar"><button id="toggle">${state.view==='one'?'Show all questions':'One at a time'}</button></div>`;
+    const u = unanswered();
+    const submit = `<button class="primary" id="submit">Submit${u ? ` (${u} unanswered)` : ''}</button>`;
+    if (state.view === 'one') {
+      const k = state.i;
+      app.innerHTML = toolbar + questionCard(k) + `<div class="nav">
+          <button id="prev" ${k===0?'disabled':''}>← Previous</button>
+          ${k === Q.length-1 ? submit : `<button class="primary" id="next">Next →</button>`}</div>`;
+    } else {
+      app.innerHTML = toolbar + Q.map((_, k) => questionCard(k)).join('') + `<div class="nav"><span></span>${submit}</div>`;
+    }
+  }
+  math();
+}
+
+app.addEventListener('change', e => {
+  const t = e.target;
+  if (t.type !== 'checkbox') return;
+  const k = +t.name.slice(1), v = +t.value;
+  state.picks[k] = t.checked ? [...state.picks[k], v] : state.picks[k].filter(x => x !== v);
+  if (state.view === 'all') {
+    progress();
+    const b = document.getElementById('submit'), u = unanswered();
+    if (b) b.textContent = 'Submit' + (u ? ` (${u} unanswered)` : '');
+  } else render();
+});
+app.addEventListener('click', e => {
+  const t = e.target;
+  if (t.id === 'next') { state.i++; render(); window.scrollTo(0,0); }
+  else if (t.id === 'prev') { state.i--; render(); }
+  else if (t.id === 'toggle') { state.view = state.view === 'one' ? 'all' : 'one'; render(); }
+  else if (t.id === 'submit') {
+    const u = unanswered();
+    if (u && !confirm(`${u} question(s) unanswered. Submit anyway?`)) return;
+    state.submitted = true; render(); window.scrollTo(0,0);
+  }
+  else if (t.id === 'retry') { state.picks = emptyPicks(); state.submitted = false; state.i = 0; render(); window.scrollTo(0,0); }
+  else if (t.id === 'retryWrong') {
+    const keep = Q.filter((q, k) => !isRight(k));
+    if (!keep.length) { alert('Nothing wrong — nice!'); return; }
+    Q.length = 0; Q.push(...keep);
+    state.picks = emptyPicks(); state.submitted = false; state.i = 0;
+    document.getElementById('subtitle').textContent = 'Retrying ' + Q.length + ' question(s)';
+    render(); window.scrollTo(0,0);
+  }
+});
+window.addEventListener('load', math);
+render();
+</script>
+</body>
+</html>
