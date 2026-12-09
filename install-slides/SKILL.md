@@ -36,7 +36,7 @@ Rules:
   - In other courses, slides may be named "Lecture 7" or sit next to a lecture video.
 - **Only download lecture slides.** Skip practice problems, assignments, quizzes, labs, essays and solutions unless the user asks for them.
 - **Prefer filled / updated versions.** If a lecture has both "to be filled" and "(filled)" or "updated", download only the filled/updated one. Download the plain version only when no filled/updated version exists.
-  - Example (`references/lecture-notes1.png`): "Class 6 (to be filled)", "Class 6 (filled) Part 1", "Class 6 (filled) Part 2" → download **only the two filled parts**.
+  - Example (`references/lecture-notes1.png`): "Class 6 (to be filled)", "Class 6 (filled) Part 1" → download **only the filled parts**.
 - **Don't use the module's "Download" button.** It downloads the whole module as a zip, including files you don't need. Download each PDF on its own.
 - **Before downloading,** list every file and its target folder, then ask the user to confirm **once**.
 - Download in lecture order: lowest to highest, top to bottom.
