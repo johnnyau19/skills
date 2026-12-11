@@ -1,0 +1,16 @@
+{
+  "title": "<course code> – <lecture topic>",
+  "subtitle": "<lecture name / number>",
+  "questions": [
+    { "question": "…",
+      "choices": ["…", "…", "…", "…"],
+      "answer": [2],
+      "explanation": "Why the answer is right and the others are wrong.",
+      "source": "slide 14" },
+    { "question": "…",
+      "choices": ["…", "…", "…", "…"],
+      "answer": [0, 3],
+      "explanation": "Why each correct choice is right and each other choice is wrong.",
+      "source": "slides 15–16" }
+  ]
+}

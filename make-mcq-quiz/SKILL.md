@@ -14,7 +14,7 @@ description: Make multiple-choice quizzes from lecture notes or slides so the us
 **Don't do anything else until every question below has a clear answer.** No searching, no guessing, no defaults.
 
 Questions you must ask:
-1. **Where are the lecture notes?** Which course folder(s) and which lecture files? (e.g. `D:\study\COMP3105\SVM`)
+1. **Where are the lecture notes?** Which course folder(s) and which lecture files?
 2. **What should the quiz files be called, and where should I save them?**
 3. **Does the user have any preferences for the quiz?**
 
@@ -33,10 +33,10 @@ Questions you must ask:
 # Phase 3: One subagent per lecture
 - Start **one subagent per lecture, all in the same message**, so they run in parallel.
 - Each subagent only gets its own lecture. It never reads another lecture's slides.
-- Each subagent writes `<lecture folder>\<name the user chose>.json`, then builds the `.html` from it with `build_quiz.py`. It never writes HTML by hand.
+- Each subagent writes `<lecture folder>/<name the user chose>.json`, then builds the `.html` from it with `build_quiz.py`. It never writes HTML by hand.
 - Keep the `.json` next to the `.html`, so the quiz can be rebuilt after a template change.
 - If a subagent reports that it couldn't finish, send it a follow-up message saying what to fix. Don't restart the others.
-- Give every subagent this prompt, filled in for its lecture:
+- Give every subagent this prompt, filled in for its lecture. Replace every `<...>`, including `<skill dir>`: the absolute path of the folder that holds this SKILL.md.
 
 ````
 You're writing multiple-choice quiz questions for ONE lecture.
@@ -46,28 +46,12 @@ Slide files: <absolute paths>
 HTML file: <absolute path to the .html>
 JSON file: <absolute path to the .json>
 
-1. Read every slide file in full. Use the pdf skill for .pdf files and the pptx skill for .pptx files.
+1. Read every slide file in full.
 2. The quiz must thoroughly cover every important concept, definition, formula and worked example on every single slide of this lecture: everything the student needs to memorize for the final exam.
 3. Write <N> multiple-choice questions that aren't obvious: they should take real understanding, not just keyword recognition. Some questions can have several correct answers, and some only one.
 4. Only use what the slides teach. No outside topics.
-5. Save the questions as UTF-8 JSON in exactly this format:
-
-{
-  "title": "<course code> – <lecture topic>",
-  "subtitle": "<lecture name / number>",
-  "questions": [
-    { "question": "…",
-      "choices": ["…", "…", "…", "…"],
-      "answer": [2],
-      "explanation": "Why the answer is right and the others are wrong.",
-      "source": "slide 14" },
-    { "question": "…",
-      "choices": ["…", "…", "…", "…"],
-      "answer": [0, 3],
-      "explanation": "Why each correct choice is right and each other choice is wrong.",
-      "source": "slides 15–16" }
-  ]
-}
+5. Save the questions as UTF-8 JSON in exactly the format shown in:
+   <skill dir>/references/quiz-format.json
 
 Rules for the JSON:
 - "answer" is always a list of the 0-based indexes of the correct choices: [2] for one answer, [0, 3] for several.
@@ -85,10 +69,10 @@ Rules for the JSON:
    - no important concept from the slides is missing.
    Fix anything that doesn't pass.
 7. Build the quiz by running:
-   python -I "<skill dir>\scripts\build_quiz.py" "<JSON file>" "<HTML file>"
+   python -I "<skill dir>/scripts/build_quiz.py" "<JSON file>" "<HTML file>"
    If it prints any problems, fix the JSON and run it again until it says "Built".
 8. Reply with the HTML path.
-   If anything went wrong, explain what caused it.
+   If anything went wrong during the process, explain what caused it.
 ````
 
 

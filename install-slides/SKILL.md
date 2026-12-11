@@ -18,7 +18,7 @@ Rules:
 - If user doesn't recall the course name/code, then start searching.
 
 # Phase 2: Find the slides
-- Use **Claude in Chrome** (the user's real browser, already logged in). Brightspace: `https://brightspace.carleton.ca`.
+- Use the **agent browser extension** (the user's real browser, already logged in).
 - Check that Brightspace is logged in. If you see a login or MFA page, **stop** and ask the user to log in themselves. Never type a password.
 - Open the course (search by course code or name). If more than one course matches, ask the user which one.
 - Lecture modules can be named by topic (e.g. "Linear Models", see `references/lecture-modules.png`) or by number (e.g. "Class 6: Tuesday September 29th", "Week 3"). Each lecture's slides are inside its module.
